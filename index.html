@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Промпт-конструктор — рабочая версия</title>
+<style>
+:root{--ink:#17243a;--blue:#356ae6;--pale:#eef3ff;--line:#dce3ef;--bg:#f5f7fb;--muted:#667085}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+header{background:#17243a;color:white;padding:34px 20px}.wrap{max-width:1100px;margin:auto;padding:0 18px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0 0 8px}header p{margin:0;color:#dce7ff}
+main{padding:24px 0 50px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.card{background:white;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 6px 20px #17243a0c}
+h2{font-size:20px;margin:0 0 14px}label{display:block;font-weight:650;font-size:14px;margin:13px 0 5px}
+input,textarea,select{width:100%;font:inherit;padding:10px 11px;border:1px solid #cbd5e1;border-radius:9px;background:white;color:var(--ink)}
+textarea{min-height:74px;resize:vertical}input:focus,textarea:focus,select:focus{outline:3px solid #356ae622;border-color:var(--blue)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}button{border:0;border-radius:9px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer}
+.primary{background:var(--blue);color:white}.soft{background:var(--pale);color:var(--blue)}.dark{background:var(--ink);color:white}
+.output{min-height:260px;white-space:pre-wrap;overflow-wrap:anywhere;background:#f7f9fd;border:1px solid var(--line);border-radius:10px;padding:14px;font-size:14px}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.step{background:var(--pale);color:var(--blue);padding:6px 10px;border-radius:20px;font-size:12px;font-weight:700}
+.note{background:#fff8e8;border:1px solid #f1dfb6;border-radius:10px;padding:12px;font-size:13px;color:#664b16;margin-top:14px}
+.check{display:flex;gap:9px;align-items:flex-start;font-size:14px;margin:9px 0}.check input{width:auto;margin-top:5px}
+.status{font-size:13px;color:var(--muted);min-height:20px;margin-top:8px}
+@media(max-width:780px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Промпт-конструктор</h1><p>Соберите точный запрос к нейросети: от задачи до критериев проверки.</p></div></header>
+<main class="wrap">
+<div class="steps"><span class="step">1 · Цель</span><span class="step">2 · Контекст</span><span class="step">3 · Примеры</span><span class="step">4 · Формат</span><span class="step">5 · Проверка</span></div>
+<div class="grid">
+<section class="card">
+<h2>Заполните поля</h2>
+<label for="task">1. Цель и задача *</label><textarea id="task" placeholder="Что именно нужно сделать? Какой результат вы хотите получить?"></textarea>
+<label for="context">2. Контекст и аудитория</label><textarea id="context" placeholder="Для кого задача? Где будет использоваться результат? Какие исходные данные важны?"></textarea>
+<label for="examples">3. Пример или ориентир</label><textarea id="examples" placeholder="Вставьте пример или опишите, каким должен быть результат."></textarea>
+<label for="format">4. Формат ответа</label><textarea id="format" placeholder="Например: таблица, 5 пунктов, до 300 слов, простой учебный стиль."></textarea>
+<label for="limits">Ограничения (необязательно)</label><textarea id="limits" placeholder="Что нельзя делать? Какие материалы использовать? Что нельзя выдумывать?"></textarea>
+<label for="verify">5. Проверка результата</label><textarea id="verify" placeholder="Например: отметь сомнительные факты и укажи, что нужно перепроверить."></textarea>
+<label for="role">Роль для нейросети (необязательно)</label><input id="role" placeholder="Например: будь редактором учебного текста">
+<div class="actions">
+<button type="button" class="primary" id="make">Собрать промпт</button>
+<button type="button" class="soft" id="example">Заполнить примером</button>
+<button type="button" class="soft" id="reset">Очистить поля</button>
+</div>
+<div class="status" id="status" role="status" aria-live="polite">Поле «Цель и задача» обязательно.</div>
+</section>
+<section class="card">
+<h2>Готовый запрос</h2>
+<div id="result" class="output" aria-live="polite">После заполнения полей нажмите «Собрать промпт».</div>
+<div class="actions">
+<button type="button" class="primary" id="copy">Скопировать</button>
+<button type="button" class="dark" id="save">Скачать TXT</button>
+</div>
+<h2 style="margin-top:24px">Чек-лист проверки ответа</h2>
+<div id="checklist">
+<label class="check"><input type="checkbox"> Ответ решает поставленную задачу.</label>
+<label class="check"><input type="checkbox"> Факты, цифры и источники проверены.</label>
+<label class="check"><input type="checkbox"> Предположения не выданы за факты.</label>
+<label class="check"><input type="checkbox"> Соблюдены формат, аудитория и ограничения.</label>
+<label class="check"><input type="checkbox"> Я понимаю ответ и могу объяснить его своими словами.</label>
+</div>
+<div class="note"><b>Важно:</b> подробный запрос не гарантирует безошибочный ответ. Проверяйте значимые сведения по надёжным источникам.</div>
+</section>
+</div></main>
+<script>
+(function(){
+"use strict";
+const ids=["task","context","examples","format","limits","verify","role"];
+const el=id=>document.getElementById(id);
+const val=id=>el(id).value.trim();
+let currentPrompt="";
+function buildPrompt(){
+  if(!val("task")){
+    el("status").textContent="Заполните обязательное поле «Цель и задача».";
+    el("task").focus();
+    return;
+  }
+  const parts=[];
+  if(val("role")) parts.push("РОЛЬ / ПЕРСПЕКТИВА:\n"+val("role"));
+  parts.push("ЦЕЛЬ И ЗАДАЧА:\n"+val("task"));
+  const fields=[
+    ["context","КОНТЕКСТ И АУДИТОРИЯ"],
+    ["examples","ПРИМЕР / ОРИЕНТИР"],
+    ["format","ФОРМАТ ОТВЕТА"],
+    ["limits","ОГРАНИЧЕНИЯ"],
+    ["verify","ПРОВЕРКА РЕЗУЛЬТАТА"]
+  ];
+  fields.forEach(([id,title])=>{if(val(id))parts.push(title+":\n"+val(id));});
+  currentPrompt=parts.join("\n\n");
+  el("result").textContent=currentPrompt;
+  el("status").textContent="Промпт собран. Теперь его можно скопировать или скачать.";
+}
+el("make").addEventListener("click",buildPrompt);
+el("example").addEventListener("click",()=>{
+  const example={
+    task:"Составь план доклада о цифровой грамотности.",
+    context:"Доклад для студентов первого курса. Продолжительность выступления — 5–7 минут.",
+    examples:"Ориентируйся на понятную учебную структуру: введение, основные разделы, заключение.",
+    format:"План из введения, 3–4 основных пунктов и заключения. К каждому пункту добавь краткое пояснение.",
+    limits:"Не придумывай статистику, цитаты и источники. Если данных не хватает, прямо скажи об этом.",
+    verify:"Отметь утверждения, которые требуют проверки по надёжным источникам.",
+    role:"Помощник в подготовке учебного выступления."
+  };
+  Object.keys(example).forEach(id=>el(id).value=example[id]);
+  buildPrompt();
+});
+el("reset").addEventListener("click",()=>{
+  ids.forEach(id=>el(id).value="");
+  currentPrompt="";
+  el("result").textContent="После заполнения полей нажмите «Собрать промпт».";
+  el("status").textContent="Поля очищены.";
+  document.querySelectorAll('#checklist input[type="checkbox"]').forEach(x=>x.checked=false);
+});
+el("copy").addEventListener("click",async()=>{
+  if(!currentPrompt){el("status").textContent="Сначала соберите промпт.";return;}
+  try{
+    if(navigator.clipboard && window.isSecureContext){
+      await navigator.clipboard.writeText(currentPrompt);
+    }else{
+      const temp=document.createElement("textarea");
+      temp.value=currentPrompt;temp.style.position="fixed";temp.style.opacity="0";
+      document.body.appendChild(temp);temp.select();
+      const ok=document.execCommand("copy");temp.remove();
+      if(!ok) throw new Error("copy failed");
+    }
+    el("status").textContent="Промпт скопирован в буфер обмена.";
+  }catch(err){
+    el("status").textContent="Автокопирование недоступно в этом браузере. Выделите текст в блоке и скопируйте вручную.";
+  }
+});
+el("save").addEventListener("click",()=>{
+  if(!currentPrompt){el("status").textContent="Сначала соберите промпт.";return;}
+  const blob=new Blob(["\ufeff"+currentPrompt],{type:"text/plain;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");a.href=url;a.download="gotovyi_prompt.txt";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+})();
+</script>
+</body></html>
